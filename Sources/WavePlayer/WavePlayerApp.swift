@@ -39,7 +39,15 @@ import UniformTypeIdentifiers
                         var offset: Int64 = 0
                         while offset < file.length {
                             try Task.checkCancellation()
-                            try file.read(into: buffer)
+                            do {
+                                try file.read(into: buffer)
+                            } catch {
+                                // Some MP3 decoders fail on the final partial packet.
+                                // Preserve decoded audio only within one MP3 frame of EOF.
+                                let remaining = file.length - offset
+                                if offset > 0 && remaining <= 1152 { break }
+                                throw error
+                            }
                             let frames = Int(buffer.frameLength)
                             if frames == 0 { break }
                             if let data = buffer.floatChannelData {
